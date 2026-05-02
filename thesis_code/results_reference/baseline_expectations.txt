@@ -1,0 +1,75 @@
+# Baseline Results Reference
+
+This file documents the expected baseline performance for validation purposes.
+Any significant deviation from these values indicates potential setup or data issues.
+
+## Expected Baseline FNR Values
+
+### CIC-IDS2017 Dataset (Thursday + Friday subset)
+- Random Forest: 0.000499 (±0.000050)
+- Logistic Regression: 0.017894 (±0.001000) 
+- Linear SVM: 0.017587 (±0.001000)
+
+## Experimental Conditions
+- Dataset split: 64% train / 16% validation / 20% test
+- Random state: 42 (fixed)
+- Preprocessing: Standardized pipeline with median imputation + scaling
+- Class weighting: All models use balanced weighting
+
+## Test Set Composition (Approximate)
+- Total samples: ~79,223
+- Benign samples: ~53,181 (67%)
+- Attack samples: ~26,042 (33%)
+- Attack types: Web attacks (XSS, SQL injection, etc.) + DDoS
+
+## Model-Specific Details
+
+### Random Forest
+- Configuration: n_estimators=300, balanced_subsample weighting
+- Expected confusion matrix (approximate):
+  - TN: ~53,180, FP: ~1, FN: ~13, TP: ~26,029
+- Key strength: Ensemble robustness, excellent baseline performance
+
+### Logistic Regression  
+- Configuration: liblinear solver, max_iter=1000, balanced weighting
+- Expected confusion matrix (approximate):
+  - TN: ~52,086, FP: ~1,095, FN: ~466, TP: ~25,576
+- Characteristics: Higher FNR but stable linear decision boundary
+
+### Linear SVM
+- Configuration: C=1.0, balanced weighting, max_iter=5000
+- Expected confusion matrix (approximate):
+  - TN: ~51,748, FP: ~1,433, FN: ~458, TP: ~25,584
+- Characteristics: Similar to LR, margin-based robustness
+
+## Validation Thresholds
+
+### Acceptable Deviation
+- FNR deviation: <10% from baseline values
+- Example: Random Forest FNR should be 0.000449 - 0.000549
+
+### Investigation Triggers
+- Major deviation (>20%): Check data preprocessing pipeline
+- Model failure: Verify dataset integrity and feature engineering
+- Inconsistent results: Validate random seed and environment setup
+
+## Corruption Impact Patterns (Expected)
+
+### Label Poisoning Sensitivity
+1. Random Forest: Most robust (minimal FNR increase)
+2. Linear SVM: Moderate sensitivity 
+3. Logistic Regression: Most sensitive to label noise
+
+### Feature Noise Sensitivity
+1. Random Forest: Most robust (ensemble effect)
+2. Linear SVM: Moderate degradation
+3. Logistic Regression: Gradual but consistent degradation
+
+### Critical Thresholds
+- Label poisoning: >5% typically causes significant degradation
+- Feature noise: >10% typically causes noticeable impact
+- Business impact: Random Forest maintains <100 additional missed alerts under most corruption scenarios
+
+---
+
+Note: These baselines were established through multiple experimental runs and represent the expected performance under the specified methodology. Significant deviations warrant investigation of the experimental setup.

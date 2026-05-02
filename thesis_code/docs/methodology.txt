@@ -1,0 +1,176 @@
+# Experimental Methodology Documentation
+
+## Data Preprocessing Pipeline
+
+### 1. Dataset Loading and Merging
+- Source: CIC-IDS2017 (Thursday Web Attacks + Friday DDoS)
+- Format: CSV files with mixed attack types and benign traffic
+- Cleaning: Strip column names, replace infinite values with NaN
+- Merging: Keep only common columns across datasets, shuffle to avoid temporal bias
+
+### 2. Label Processing
+- Binary Mapping: BENIGN/NORMAL/0 → 0 (benign), all others → 1 (attack)
+- Robust Handling: Case-insensitive, handles extra whitespace
+- Distribution: Highly imbalanced (~67% benign, ~33% attacks)
+
+### 3. Feature Engineering
+- Numeric Features: Median imputation + StandardScaler normalization
+- Categorical Features: Most frequent imputation + OneHot encoding
+- Missing Data: Handled via sklearn SimpleImputer
+- Pipeline: ColumnTransformer ensures consistent preprocessing
+
+### 4. Train/Validation/Test Split
+- Ratio: 64% / 16% / 20%
+- Method: Stratified splitting to preserve class distribution
+- Random State: Fixed at 42 for reproducibility
+- Two-stage: First split test, then split train/validation from remainder
+
+## Data Corruption Implementation
+
+### Label Poisoning
+- Type: Symmetric label flipping (0↔1)
+- Rates: 0%, 1%, 3%, 5%, 10% of training labels
+- Selection: Random sampling without replacement
+- Scope: Training set only (test set remains clean for evaluation)
+
+### Feature Noise
+- Type: Additive Gaussian noise
+- Scale: Relative to each feature's standard deviation (σ_noise = rate × σ_feature)
+- Rates: 0%, 2%, 5%, 10%, 20%
+- Scope: Numeric features in training set only
+- Distribution: Zero-mean, feature-adaptive variance
+
+## Model Configuration
+
+### Random Forest
+
+RandomForestClassifier(
+    n_estimators=300,
+    random_state=42,
+    n_jobs=-1,
+    class_weight="balanced_subsample"
+)
+
+- Rationale: Ensemble method, good baseline for IDS, handles imbalanced data
+- Balanced Subsample: Each tree sees balanced bootstrap sample
+
+
+### Logistic Regression
+
+LogisticRegression(
+    max_iter=1000,
+    class_weight="balanced",
+    random_state=42,
+    solver="liblinear"
+)
+
+- Rationale: Linear model, interpretable, computational efficiency
+- Liblinear Solver: Handles binary classification efficiently
+
+### Linear SVM
+
+LinearSVC(
+    C=1.0,
+    class_weight="balanced",
+    random_state=42,
+    max_iter=5000
+)
+
+- Rationale: Margin-based learning, theoretically robust
+- C=1.0: Balanced regularization, empirically validated
+
+## Evaluation Metrics
+
+### Primary: False Negative Rate (FNR)
+- Definition: FN / (FN + TP)
+- Business Relevance: Missed attacks in security context
+- Critical Metric: Security systems prioritize avoiding false negatives
+
+### Supporting Metrics
+- Accuracy: Overall correctness
+- Precision (Attack): Attack prediction reliability
+- Recall (Attack): Attack detection completeness  
+- F1-Score (Attack): Harmonic mean of precision/recall
+- Confusion Matrix Components: TN, FP, FN, TP for detailed analysis
+
+### Decision Stability
+- Decision Flip Rate: Fraction of test predictions that change between baseline and corrupted models
+- Purpose: Measures model consistency under corruption
+- Calculation: np.mean(baseline_pred != corrupted_pred)
+
+## Experimental Protocol
+
+### 1. Baseline Training
+- Clean training data → model → test set evaluation
+- Save baseline model for comparison
+- Record baseline metrics as reference
+
+### 2. Corruption Experiments
+- For each corruption level:
+  - Apply corruption to training data only
+  - Train new model with corrupted data
+  - Evaluate on clean test set
+  - Compare with baseline predictions
+
+### 3. Business Impact Analysis
+- Convert FN metrics to "missed alerts"
+- Calculate additional missed alerts vs baseline
+- Normalize per 10,000 attacks for business interpretation
+- Generate SOC-oriented visualizations
+
+## Reproducibility Measures
+
+### Fixed Random Seeds
+- Data Splitting: random_state=42
+- Model Training: random_state=42
+- Corruption Generation: np.random.default_rng(42)
+
+### Environment Control
+- Python Version: 3.8+
+- Package Versions: Fixed in requirements.txt
+- Preprocessing Pipeline: Deterministic sklearn operations
+
+### Validation Checks
+- Expected Baseline FNR:
+  - Random Forest: ~0.000499
+  - Logistic Regression: ~0.017894
+  - Linear SVM: ~0.017587
+- Deviation >10%: Investigate setup issues
+
+## Real-world Validation Approach
+
+### Wazuh SIEM Integration
+- Data Source: Live network security events
+- Features: Alert severity, rule IDs, temporal patterns
+- Model Application: Anomaly detection on aggregated features
+
+### Splunk Analytics
+- Pipeline: Wazuh → Splunk → ML model application
+- Queries: 10 production-tested SPL queries for model validation
+- Thresholds: Empirically tuned for operational environment
+
+### Experimental Phases
+- Stage A-D: Controlled corruption injection during live operation
+- Metrics: Real-time anomaly detection performance
+- Validation: Compare controlled vs. real-world robustness findings
+
+## Statistical Considerations
+
+### Single Random Seed Limitation
+- Acknowledged: Results based on one random initialization
+- Justification: Computational constraints, focus on methodology demonstration
+- Future Work: Multi-seed validation for statistical significance
+
+### Class Imbalance Handling
+- Stratified Splitting: Preserves class ratios across splits
+- Balanced Weighting: All models use class_weight="balanced"
+- Metric Focus: FNR prioritized over accuracy due to security context
+
+### Threshold Independence
+- Binary Predictions: No probability threshold tuning
+- Default Behavior: sklearn default decision boundaries
+- Robustness Focus: How corruption affects learned decision boundaries
+
+---
+
+This methodology ensures rigorous, reproducible evaluation of IDS model robustness while maintaining relevance to practical security operations.
